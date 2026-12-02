@@ -1,0 +1,64 @@
+<template>
+    <lightning-card title={formTitle}>
+
+        <div class="slds-p-around_medium">
+
+            <lightning-record-edit-form
+                object-api-name="Consultant__c"
+                record-id={recordId}
+                onsuccess={handleSuccess}
+                onerror={handleError}>
+
+                <lightning-messages></lightning-messages>
+
+                <lightning-layout multiple-rows>
+
+                    <lightning-layout-item size="12" medium-device-size="6" padding="around-small">
+                        <lightning-input-field
+                            field-name="First_Name__c">
+                        </lightning-input-field>
+                    </lightning-layout-item>
+
+                    <lightning-layout-item size="12" medium-device-size="6" padding="around-small">
+                        <lightning-input-field
+                            field-name="Last_Name__c"
+                            required>
+                        </lightning-input-field>
+                    </lightning-layout-item>
+
+                    <lightning-layout-item size="12" medium-device-size="6" padding="around-small">
+                        <lightning-input-field
+                            field-name="Email__c">
+                        </lightning-input-field>
+                    </lightning-layout-item>
+
+                    <lightning-layout-item size="12" medium-device-size="6" padding="around-small">
+                        <lightning-input-field
+                            field-name="Phone__c">
+                        </lightning-input-field>
+                    </lightning-layout-item>
+
+                    <lightning-layout-item size="12" padding="around-small">
+                        <lightning-input-field
+                            field-name="Employer__c">
+                        </lightning-input-field>
+                    </lightning-layout-item>
+
+                </lightning-layout>
+
+                <div class="slds-m-top_medium slds-text-align_right">
+
+                    <lightning-button
+                        type="submit"
+                        label="Save"
+                        variant="brand">
+                    </lightning-button>
+
+                </div>
+
+            </lightning-record-edit-form>
+
+        </div>
+
+    </lightning-card>
+</template>
