@@ -4,8 +4,8 @@
  *
  * @group General
  *
- * @description Contains Contact business rules and validations.
- *              Ensures that an Account has at most one primary Contact.
+ * @description Contains Contact business rules.
+ *              Ensures that an Account has only one primary Contact.
  *
  * @see ContactTrigger
  * @see ContactTriggerHandler
@@ -13,68 +13,58 @@
 public without sharing class ContactDomain {
 
     /**
-     * @description Validates that an Account does not have more than
-     *              one primary Contact. Handles both existing records
-     *              and multiple incoming Contacts in bulk operations.
+     * @description Ensures that only the last incoming primary Contact
+     *              remains primary for each Account. Earlier incoming
+     *              primary Contacts are rejected with an error.
      *
-     * @param contacts List of incoming Contact records to validate.
-     *
-     * @return void
-     *
-     * @example
-     * ContactDomain.validatePrimaryContact(Trigger.new);
-     *
-     * @see ContactTriggerHandler
+     * @param contacts List of incoming Contact records.
      */
     public static void validatePrimaryContact(List<Contact> contacts) {
 
+        Map<Id, Integer> lastPrimaryIndexByAccount = new Map<Id, Integer>();
         Set<Id> accountIds = new Set<Id>();
         Set<Id> incomingContactIds = new Set<Id>();
-        Map<Id, List<Contact>> primaryContactsByAccount = new Map<Id, List<Contact>>();
-        for (Contact con : contacts) {
+
+        for (Integer i = 0; i < contacts.size(); i++) {
+            Contact con = contacts[i];
             if (con.Id != null) {
                 incomingContactIds.add(con.Id);
             }
-
             if (con.AccountId != null && con.Is_Primary__c == true) {
                 accountIds.add(con.AccountId);
-
-                if (!primaryContactsByAccount.containsKey(con.AccountId)) {
-                    primaryContactsByAccount.put(con.AccountId, new List<Contact>());
-                }
-                primaryContactsByAccount.get(con.AccountId).add(con);
+                lastPrimaryIndexByAccount.put(con.AccountId, i);
             }
         }
 
         if (accountIds.isEmpty()) {
             return;
         }
+        for (Integer i = 0; i < contacts.size(); i++) {
+            Contact con = contacts[i];
+            if (con.AccountId != null &&
+                con.Is_Primary__c == true &&
+                lastPrimaryIndexByAccount.containsKey(con.AccountId)) {
 
-        Set<Id> accountsWithExistingPrimary = new Set<Id>();
-        for (Contact existingContact : [SELECT Id, AccountId FROM Contact WHERE AccountId IN :accountIds AND Is_Primary__c = true]) {
-            if (!incomingContactIds.contains(existingContact.Id)) {
-                accountsWithExistingPrimary.add(existingContact.AccountId);
+                if (lastPrimaryIndexByAccount.get(con.AccountId) != i) {
+                    con.addError(
+                        'Only one primary Contact can exist for an Account. Only the last primary Contact will be accepted.'
+                    );
+                }
             }
         }
 
-        for (Id accountId : primaryContactsByAccount.keySet()) {
-            List<Contact> incomingPrimaryContacts =primaryContactsByAccount.get(accountId);
-            if (accountsWithExistingPrimary.contains(accountId)) {
-
-                for (Contact con : incomingPrimaryContacts) {
-                    con.addError(
-                        'This Account already has a primary Contact. Only one primary Contact is allowed per Account.'
-                    );
-                }
-            }
-            else if (incomingPrimaryContacts.size() > 1) {
-                for (Contact con : incomingPrimaryContacts) {
-                    con.addError(
-                        'Multiple primary Contacts were selected for ' +
-                        'the same Account. Only one is allowed.'
-                    );
-                }
-            }
+        List<Contact> existingPrimaryContacts = [
+            SELECT Id, AccountId, Is_Primary__c
+            FROM Contact
+            WHERE AccountId IN :accountIds
+            AND Is_Primary__c = true
+            AND Id NOT IN :incomingContactIds
+        ];
+        for (Contact existingContact : existingPrimaryContacts) {
+            existingContact.Is_Primary__c = false;
+        }
+        if (!existingPrimaryContacts.isEmpty()) {
+            update existingPrimaryContacts;
         }
     }
 }

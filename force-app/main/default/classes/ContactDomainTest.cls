@@ -1,3 +1,4 @@
+
 /**
  * @author Uddeshya Patidar
  * @date 2026-11-28
@@ -14,13 +15,13 @@
 private class ContactDomainTest {
 
     /**
-     * @description Verifies that a second primary Contact cannot
-     *              be created for an Account that already has one.
+     * @description Verifies that an existing primary Contact
+     *              is replaced by a newly inserted primary Contact.
      *
      * @return void
      */
     @isTest
-    static void testPreventSecondPrimaryContact() {
+    static void testReplaceExistingPrimaryContact() {
 
         Account employer = new Account(Name = 'ABC Technologies');
         insert employer;
@@ -40,33 +41,38 @@ private class ContactDomainTest {
 
         Test.startTest();
 
-        Database.SaveResult result =
-            Database.insert(newPrimary, false);
+        insert newPrimary;
 
         Test.stopTest();
 
+        List<Contact> primaryContacts = [
+            SELECT Id, LastName, Is_Primary__c
+            FROM Contact
+            WHERE AccountId = :employer.Id
+            AND Is_Primary__c = true
+        ];
+
         System.assertEquals(
-            false,
-            result.isSuccess(),
-            'A second primary Contact should not be allowed.'
+            1,
+            primaryContacts.size(),
+            'Exactly one primary Contact should exist.'
         );
 
-        System.assert(
-            result.getErrors()[0].getMessage().contains(
-                'Only one primary Contact is allowed'
-            ),
-            'Expected a primary Contact validation error.'
+        System.assertEquals(
+            newPrimary.Id,
+            primaryContacts[0].Id,
+            'The newly inserted Contact should become primary.'
         );
     }
 
     /**
-     * @description Verifies that multiple primary Contacts
-     *              for the same Account are rejected in bulk.
+     * @description Verifies that only the last incoming primary
+     *              Contact is inserted for the same Account.
      *
      * @return void
      */
     @isTest
-    static void testPreventMultiplePrimaryContactsInBulk() {
+    static void testOnlyLastPrimaryContactInsertedInBulk() {
 
         Account employer = new Account(Name = 'XYZ Technologies');
         insert employer;
@@ -83,8 +89,13 @@ private class ContactDomainTest {
                 LastName = 'Garvit',
                 AccountId = employer.Id,
                 Is_Primary__c = true
-            )
+            ),
 
+            new Contact(
+                LastName = 'Yashika',
+                AccountId = employer.Id,
+                Is_Primary__c = true
+            )
         };
 
         Test.startTest();
@@ -94,25 +105,67 @@ private class ContactDomainTest {
 
         Test.stopTest();
 
-        System.assertEquals(2, results.size());
+        System.assertEquals(3, results.size());
 
+        // Earlier primary Contacts should be rejected.
         System.assertEquals(
             false,
             results[0].isSuccess(),
-            'First primary Contact should fail.'
+            'First primary Contact should be rejected.'
         );
 
         System.assertEquals(
             false,
             results[1].isSuccess(),
-            'Second primary Contact should fail.'
+            'Second primary Contact should be rejected.'
+        );
+
+        // Last primary Contact should be inserted.
+        System.assertEquals(
+            true,
+            results[2].isSuccess(),
+            'Last primary Contact should be inserted.'
+        );
+
+        // Verify error message.
+        System.assert(
+            results[0].getErrors()[0].getMessage().contains(
+                'Only one primary Contact can exist for an Account'
+            ),
+            'Expected primary Contact validation error.'
+        );
+
+        System.assert(
+            results[1].getErrors()[0].getMessage().contains(
+                'Only one primary Contact can exist for an Account'
+            ),
+            'Expected primary Contact validation error.'
+        );
+
+        // Verify database state.
+        List<Contact> primaryContacts = [
+            SELECT Id, LastName, Is_Primary__c
+            FROM Contact
+            WHERE AccountId = :employer.Id
+            AND Is_Primary__c = true
+        ];
+
+        System.assertEquals(
+            1,
+            primaryContacts.size(),
+            'Exactly one primary Contact should exist.'
+        );
+
+        System.assertEquals(
+            contacts[2].Id,
+            primaryContacts[0].Id,
+            'The last incoming Contact should be primary.'
         );
     }
 
     /**
      * @description Verifies that an existing primary Contact
-     *              can be replaced when both Contacts are updated
-     *              in the same bulk transaction.
+     *              can be replaced when another Contact is promoted.
      *
      * @return void
      */
@@ -174,7 +227,7 @@ private class ContactDomainTest {
         System.assertEquals(
             secondary.Id,
             updatedContacts[0].Id,
-            'The new primary Contact should be Priya.'
+            'The promoted Contact should become primary.'
         );
     }
 
@@ -208,7 +261,6 @@ private class ContactDomainTest {
                 AccountId = employerTwo.Id,
                 Is_Primary__c = true
             )
-
         };
 
         Test.startTest();
@@ -220,5 +272,19 @@ private class ContactDomainTest {
 
         System.assertEquals(true, results[0].isSuccess());
         System.assertEquals(true, results[1].isSuccess());
+
+        System.assertEquals(
+            2,
+            [
+                SELECT COUNT()
+                FROM Contact
+                WHERE AccountId IN :new Set<Id>{
+                    employerOne.Id,
+                    employerTwo.Id
+                }
+                AND Is_Primary__c = true
+            ],
+            'Each Account should have exactly one primary Contact.'
+        );
     }
 }
