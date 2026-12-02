@@ -1,0 +1,61 @@
+<template>
+    <lightning-card title={formTitle}>
+
+        <div class="slds-p-around_medium">
+
+            <lightning-record-edit-form
+                object-api-name="Account"
+                record-id={recordId}
+                onsuccess={handleSuccess}
+                onerror={handleError}>
+                <lightning-messages></lightning-messages>
+
+                <lightning-layout multiple-rows>
+
+                    <lightning-layout-item size="12" padding="around-small">
+                        <lightning-input-field
+                            field-name="Name"
+                            required>
+                        </lightning-input-field>
+                    </lightning-layout-item>
+
+                    <lightning-layout-item size="12" medium-device-size="6" padding="around-small">
+                        <lightning-input-field
+                            field-name="Phone">
+                        </lightning-input-field>
+                    </lightning-layout-item>
+
+                    <lightning-layout-item size="12" medium-device-size="6" padding="around-small">
+                        <lightning-input-field
+                            field-name="Website">
+                        </lightning-input-field>
+                    </lightning-layout-item>
+
+                    <lightning-layout-item size="12" medium-device-size="6" padding="around-small">
+                        <lightning-input-field
+                            field-name="Industry">
+                        </lightning-input-field>
+                    </lightning-layout-item>
+
+                    <lightning-layout-item size="12" medium-device-size="6" padding="around-small">
+                        <lightning-input-field
+                            field-name="Type">
+                        </lightning-input-field>
+                    </lightning-layout-item>
+
+                </lightning-layout>
+
+                <div class="slds-m-top_medium slds-text-align_right">
+
+                    <lightning-button
+                        type="submit"
+                        label="Save"
+                        variant="brand">
+                    </lightning-button>
+
+                </div>
+
+            </lightning-record-edit-form> 
+        </div>
+    </lightning-card>
+</template>
