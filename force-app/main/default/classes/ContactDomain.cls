@@ -28,21 +28,22 @@ public without sharing class ContactDomain {
      */
     public static void validatePrimaryContact(List<Contact> contacts) {
 
+        Map<Id, Integer> lastPrimaryIndexByAccount = new Map<Id, Integer>();
         Set<Id> accountIds = new Set<Id>();
         Set<Id> incomingContactIds = new Set<Id>();
-        Map<Id, List<Contact>> primaryContactsByAccount = new Map<Id, List<Contact>>();
-        for (Contact con : contacts) {
+
+        for (Integer i = 0; i < contacts.size(); i++) {
+
+            Contact con = contacts[i];
+
             if (con.Id != null) {
                 incomingContactIds.add(con.Id);
             }
 
             if (con.AccountId != null && con.Is_Primary__c == true) {
-                accountIds.add(con.AccountId);
 
-                if (!primaryContactsByAccount.containsKey(con.AccountId)) {
-                    primaryContactsByAccount.put(con.AccountId, new List<Contact>());
-                }
-                primaryContactsByAccount.get(con.AccountId).add(con);
+                accountIds.add(con.AccountId);
+                lastPrimaryIndexByAccount.put(con.AccountId, i);
             }
         }
 
@@ -50,30 +51,34 @@ public without sharing class ContactDomain {
             return;
         }
 
-        Set<Id> accountsWithExistingPrimary = new Set<Id>();
-        for (Contact existingContact : [SELECT Id, AccountId FROM Contact WHERE AccountId IN :accountIds AND Is_Primary__c = true]) {
-            if (!incomingContactIds.contains(existingContact.Id)) {
-                accountsWithExistingPrimary.add(existingContact.AccountId);
+        for (Integer i = 0; i < contacts.size(); i++) {
+
+            Contact con = contacts[i];
+
+            if (con.AccountId != null &&
+                con.Is_Primary__c == true &&
+                lastPrimaryIndexByAccount.containsKey(con.AccountId)) {
+
+                if (lastPrimaryIndexByAccount.get(con.AccountId) != i) {
+                    con.Is_Primary__c = false;
+                }
             }
         }
 
-        for (Id accountId : primaryContactsByAccount.keySet()) {
-            List<Contact> incomingPrimaryContacts =primaryContactsByAccount.get(accountId);
-            if (accountsWithExistingPrimary.contains(accountId)) {
+        List<Contact> existingPrimaryContacts = [
+            SELECT Id, AccountId, Is_Primary__c
+            FROM Contact
+            WHERE AccountId IN :accountIds
+            AND Is_Primary__c = true
+            AND Id NOT IN :incomingContactIds
+        ];
 
-                for (Contact con : incomingPrimaryContacts) {
-                    con.addError(
-                        'This Account already has a primary Contact. Only one primary Contact is allowed per Account.'
-                    );
-                }
-            }
-            else if (incomingPrimaryContacts.size() > 1) {
-                for (Contact con : incomingPrimaryContacts) {
-                    con.addError(
-                        'Multiple primary Contacts were selected for the same Account. Only one is allowed.'
-                    );
-                }
-            }
+        for (Contact existingContact : existingPrimaryContacts) {
+            existingContact.Is_Primary__c = false;
+        }
+
+        if (!existingPrimaryContacts.isEmpty()) {
+            update existingPrimaryContacts;
         }
     }
 
