@@ -14,8 +14,8 @@ public without sharing class ContactDomain {
 
     /**
      * @description Ensures that only the last incoming primary Contact
-     *              remains primary for each Account. Earlier incoming
-     *              primary Contacts are rejected with an error.
+     *              remains primary for each Account. Existing primary
+     *              Contacts are automatically replaced.
      *
      * @param contacts List of incoming Contact records.
      */
@@ -26,11 +26,15 @@ public without sharing class ContactDomain {
         Set<Id> incomingContactIds = new Set<Id>();
 
         for (Integer i = 0; i < contacts.size(); i++) {
+
             Contact con = contacts[i];
+
             if (con.Id != null) {
                 incomingContactIds.add(con.Id);
             }
+
             if (con.AccountId != null && con.Is_Primary__c == true) {
+
                 accountIds.add(con.AccountId);
                 lastPrimaryIndexByAccount.put(con.AccountId, i);
             }
@@ -39,16 +43,17 @@ public without sharing class ContactDomain {
         if (accountIds.isEmpty()) {
             return;
         }
+
         for (Integer i = 0; i < contacts.size(); i++) {
+
             Contact con = contacts[i];
+
             if (con.AccountId != null &&
                 con.Is_Primary__c == true &&
                 lastPrimaryIndexByAccount.containsKey(con.AccountId)) {
 
                 if (lastPrimaryIndexByAccount.get(con.AccountId) != i) {
-                    con.addError(
-                        'Only one primary Contact can exist for an Account. Only the last primary Contact will be accepted.'
-                    );
+                    con.Is_Primary__c = false;
                 }
             }
         }
@@ -60,9 +65,11 @@ public without sharing class ContactDomain {
             AND Is_Primary__c = true
             AND Id NOT IN :incomingContactIds
         ];
+
         for (Contact existingContact : existingPrimaryContacts) {
             existingContact.Is_Primary__c = false;
         }
+
         if (!existingPrimaryContacts.isEmpty()) {
             update existingPrimaryContacts;
         }

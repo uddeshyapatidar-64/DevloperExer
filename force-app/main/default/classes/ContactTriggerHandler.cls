@@ -25,8 +25,19 @@ public with sharing class ContactTriggerHandler {
      * @see ContactDomain.validatePrimaryContact
      */
     public static void handleBeforeSave(List<Contact> newContacts) {
-
         ContactDomain.validatePrimaryContact(newContacts);
-
     }
+
+    /**
+     * @description Handles Contact after insert, after update,
+     *              and after undelete events.
+     *
+     * @param newContacts The new versions of Contact records.
+     * @param oldContacts The previous versions of Contact records.
+     * @return void
+     *
+     * @see ContactDomain.synchronizePrimaryContactEmail
+     * @see ContactDomain.updateAccountContactCount
+     */
+
 }

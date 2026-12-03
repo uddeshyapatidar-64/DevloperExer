@@ -1,4 +1,3 @@
-
 /**
  * @author Uddeshya Patidar
  * @date 2026-11-28
@@ -63,16 +62,29 @@ private class ContactDomainTest {
             primaryContacts[0].Id,
             'The newly inserted Contact should become primary.'
         );
+
+        Contact oldPrimary = [
+            SELECT Is_Primary__c
+            FROM Contact
+            WHERE Id = :existingPrimary.Id
+        ];
+
+        System.assertEquals(
+            false,
+            oldPrimary.Is_Primary__c,
+            'The existing primary Contact should be demoted.'
+        );
     }
 
     /**
      * @description Verifies that only the last incoming primary
-     *              Contact is inserted for the same Account.
+     *              Contact remains primary when multiple Contacts
+     *              for the same Account are inserted in bulk.
      *
      * @return void
      */
     @isTest
-    static void testOnlyLastPrimaryContactInsertedInBulk() {
+    static void testLastPrimaryContactInBulkInsert() {
 
         Account employer = new Account(Name = 'XYZ Technologies');
         insert employer;
@@ -100,66 +112,40 @@ private class ContactDomainTest {
 
         Test.startTest();
 
-        Database.SaveResult[] results =
-            Database.insert(contacts, false);
+        insert contacts;
 
         Test.stopTest();
 
-        System.assertEquals(3, results.size());
+        Set<Id> contactIds = new Map<Id, Contact>(contacts).keySet();
 
-        // Earlier primary Contacts should be rejected.
-        System.assertEquals(
-            false,
-            results[0].isSuccess(),
-            'First primary Contact should be rejected.'
-        );
-
-        System.assertEquals(
-            false,
-            results[1].isSuccess(),
-            'Second primary Contact should be rejected.'
-        );
-
-        // Last primary Contact should be inserted.
-        System.assertEquals(
-            true,
-            results[2].isSuccess(),
-            'Last primary Contact should be inserted.'
-        );
-
-        // Verify error message.
-        System.assert(
-            results[0].getErrors()[0].getMessage().contains(
-                'Only one primary Contact can exist for an Account'
-            ),
-            'Expected primary Contact validation error.'
-        );
-
-        System.assert(
-            results[1].getErrors()[0].getMessage().contains(
-                'Only one primary Contact can exist for an Account'
-            ),
-            'Expected primary Contact validation error.'
-        );
-
-        // Verify database state.
-        List<Contact> primaryContacts = [
+        Map<Id, Contact> savedContactsMap = new Map<Id, Contact>([
             SELECT Id, LastName, Is_Primary__c
             FROM Contact
-            WHERE AccountId = :employer.Id
-            AND Is_Primary__c = true
-        ];
+            WHERE Id IN :contactIds
+        ]);
 
         System.assertEquals(
-            1,
-            primaryContacts.size(),
-            'Exactly one primary Contact should exist.'
+            3,
+            savedContactsMap.size(),
+            'All Contacts should be inserted.'
         );
 
         System.assertEquals(
-            contacts[2].Id,
-            primaryContacts[0].Id,
-            'The last incoming Contact should be primary.'
+            false,
+            savedContactsMap.get(contacts[0].Id).Is_Primary__c,
+            'First Contact should be demoted.'
+        );
+
+        System.assertEquals(
+            false,
+            savedContactsMap.get(contacts[1].Id).Is_Primary__c,
+            'Second Contact should be demoted.'
+        );
+
+        System.assertEquals(
+            true,
+            savedContactsMap.get(contacts[2].Id).Is_Primary__c,
+            'Last Contact should remain primary.'
         );
     }
 
@@ -265,26 +251,36 @@ private class ContactDomainTest {
 
         Test.startTest();
 
-        Database.SaveResult[] results =
-            Database.insert(contacts, false);
+        insert contacts;
 
         Test.stopTest();
 
-        System.assertEquals(true, results[0].isSuccess());
-        System.assertEquals(true, results[1].isSuccess());
+        List<Contact> primaryContacts = [
+            SELECT Id, AccountId, Is_Primary__c
+            FROM Contact
+            WHERE AccountId IN :new Set<Id>{
+                employerOne.Id,
+                employerTwo.Id
+            }
+            AND Is_Primary__c = true
+        ];
 
         System.assertEquals(
             2,
-            [
-                SELECT COUNT()
-                FROM Contact
-                WHERE AccountId IN :new Set<Id>{
-                    employerOne.Id,
-                    employerTwo.Id
-                }
-                AND Is_Primary__c = true
-            ],
-            'Each Account should have exactly one primary Contact.'
+            primaryContacts.size(),
+            'Each Account should have one primary Contact.'
+        );
+
+        Set<Id> primaryAccountIds = new Set<Id>();
+
+        for (Contact con : primaryContacts) {
+            primaryAccountIds.add(con.AccountId);
+        }
+
+        System.assertEquals(
+            2,
+            primaryAccountIds.size(),
+            'Both Accounts should have their own primary Contact.'
         );
     }
 }
