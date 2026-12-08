@@ -1,0 +1,25 @@
+:host {
+    display: block;
+}
+
+.summary-grid {
+    display: grid;
+    gap: 1rem 1.5rem;
+}
+
+.summary-field {
+    min-width: 0;
+    padding: 0.25rem 0;
+}
+
+.field-label {
+    color: var(--lwc-colorTextLabel, #444);
+    font-size: 0.75rem;
+    margin-bottom: 0.25rem;
+}
+
+.field-value {
+    color: var(--lwc-colorTextDefault, #181818);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}

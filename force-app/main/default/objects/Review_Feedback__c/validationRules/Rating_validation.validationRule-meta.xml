@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Rating_validation</fullName>
+    <active>true</active>
+    <errorConditionFormula>OR(
+    AND(
+        NOT(ISBLANK(Technical_Skill_Rating__c)),
+        OR(
+            Technical_Skill_Rating__c &lt; 1,
+            Technical_Skill_Rating__c &gt; 5
+        )
+    ),
+    AND(
+        NOT(ISBLANK(Communication_Rating__c)),
+        OR(
+            Communication_Rating__c &lt; 1,
+            Communication_Rating__c &gt; 5
+        )
+    ),
+    AND(
+        NOT(ISBLANK(Teamwork_Rating__c)),
+        OR(
+            Teamwork_Rating__c &lt; 1,
+            Teamwork_Rating__c &gt; 5
+        )
+    ),
+    AND(
+        NOT(ISBLANK(Client_Impact_Rating__c)),
+        OR(
+            Client_Impact_Rating__c &lt; 1,
+            Client_Impact_Rating__c &gt; 5
+        )
+    )
+)</errorConditionFormula>
+    <errorMessage>All ratings must be between 1 and 5</errorMessage>
+</ValidationRule>

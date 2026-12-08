@@ -1,0 +1,60 @@
+<template>
+    <article class="slds-card">
+
+        <!-- Card Header -->
+        <template if:true={showHeader}>
+            <div class="slds-card__header slds-grid">
+                <header class="slds-media slds-media_center slds-has-flexi-truncate">
+                    <div class="slds-media__body">
+                        <h2 class="slds-card__header-title">
+                            <span class="slds-text-heading_medium">
+                                {title}
+                            </span>
+                        </h2>
+                    </div>
+                </header>
+            </div>
+        </template>
+
+        <!-- Card Body -->
+        <div class="slds-card__body slds-card__body_inner">
+            <template if:true={isLoading}>
+                <lightning-spinner
+                    alternative-text="Loading Consultant summary"
+                    size="small">
+                </lightning-spinner>
+            </template>
+            <template if:true={error}>
+                <div class="slds-text-color_error" role="alert">
+                    {error}
+                </div>
+            </template>
+            <template if:true={hasFields}>
+                <div class="summary-grid" style={gridStyle}>
+                    <template for:each={fields} for:item="field">
+                        <div key={field.key} class="summary-field">
+                            <div class="field-label">
+                                {field.label}
+                            </div>
+                            <div class="field-value">
+                                <lightning-formatted-text
+                                    value={field.value}>
+                                </lightning-formatted-text>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </template>
+            <template if:false={hasFields}>
+                <template if:false={isLoading}>
+                    <template if:false={error}>
+                        <div class="slds-text-color_weak">
+                            No Consultant summary information is available.
+                        </div>
+                    </template>
+                </template>
+            </template>
+        </div>
+        
+    </article>
+</template>
