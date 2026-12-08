@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>68.0</apiVersion>
+    <isExposed>true</isExposed>
+
+    <masterLabel>Achievement Timeline</masterLabel>
+
+    <description>
+        Displays achievements or feedback records grouped by year.
+    </description>
+
+    <targets>
+        <target>lightning__RecordPage</target>
+    </targets>
+
+    <targetConfigs>
+        <targetConfig targets="lightning__RecordPage">
+
+            <objects>
+                <object>Consultant__c</object>
+                <object>Talent_Review__c</object>
+            </objects>
+
+            <!-- Common Properties -->
+
+            <property
+                name="title"
+                type="String"
+                label="Title"
+                default="Achievement Timeline"/>
+
+            <property
+                name="displayMode"
+                type="String"
+                label="Display Mode"
+                datasource="Achievement,Feedback"
+                default="Achievement"/>
+
+            <property
+                name="sortOrder"
+                type="String"
+                label="Year Sort Order"
+                datasource="NEWEST,OLDEST"
+                default="NEWEST"/>
+
+            <!-- Generic Timeline Configuration -->
+
+            <property
+                name="objectApiName"
+                type="String"
+                label="Object API Name"
+                default="Achievement__c"/>
+
+            <property
+                name="targetObjectApiName"
+                type="String"
+                label="Target Object API Name (Optional)"/>
+
+            <property
+                name="consultantFieldApiName"
+                type="String"
+                label="Consultant Lookup Field API Name"
+                default="Consultant__c"/>
+
+            <property
+                name="dateFieldApiName"
+                type="String"
+                label="Date Field API Name"
+                default="Date__c"/>
+
+            <!-- Achievement Configuration -->
+
+            <property
+                name="headerFieldSetName"
+                type="String"
+                label="Header Field Set"
+                default="Achievement_Header"/>
+
+            <property
+                name="scoresFieldSetName"
+                type="String"
+                label="Scores Field Set"
+                default="Achievement_Scores"/>
+
+            <property
+                name="detailsFieldSetName"
+                type="String"
+                label="Details Field Set"
+                default="Achievement_Details"/>
+
+            <!-- Feedback Configuration -->
+
+            <property
+                name="recordTypeDeveloperName"
+                type="String"
+                label="Record Type Developer Name"/>
+
+            <property
+                name="feedbackFieldSetName"
+                type="String"
+                label="Feedback Field Set"/>
+
+        </targetConfig>
+    </targetConfigs>
+</LightningComponentBundle>

@@ -1,0 +1,269 @@
+<template>
+    <article class="slds-card">
+
+        <!-- Card Header -->
+        <div class="slds-card__header slds-grid slds-grid_align-spread">
+
+            <header class="slds-media slds-media_center">
+                <div class="slds-media__body">
+                    <h2 class="slds-card__header-title">
+                        <span class="slds-text-heading_medium">
+                            {title}
+                        </span>
+                    </h2>
+                </div>
+            </header>
+
+            <!-- Refresh Button -->
+            <lightning-button-icon icon-name="utility:refresh" alternative-text="Refresh timeline" title="Refresh"
+                onclick={handleRefresh} disabled={isLoading}>
+            </lightning-button-icon>
+
+        </div>
+
+        <!-- Card Body -->
+        <div class="slds-card__body slds-card__body_inner">
+
+            <!-- Loading Spinner -->
+            <template if:true={isLoading}>
+                <lightning-spinner alternative-text="Loading timeline" size="small">
+                </lightning-spinner>
+            </template>
+
+            <!-- Error Message -->
+            <template if:true={error}>
+                <div class="slds-text-color_error" role="alert">
+                    {error}
+                </div>
+            </template>
+
+
+            <template if:true={isAchievementMode}>
+
+                <template if:true={hasRecords}>
+
+                    <lightning-accordion active-section-name={activeSectionName}>
+
+                        <template for:each={sections} for:item="section">
+
+                            <lightning-accordion-section key={section.name} name={section.name} label={section.label}>
+
+                                <!-- Achievements in this year -->
+                                <template for:each={section.achievements} for:item="achievement">
+
+                                    <article key={achievement.recordId} class="achievement-card">
+
+                                        <!-- Header Area -->
+                                        <div class="achievement-header">
+
+                                            <template for:each={achievement.headerFields} for:item="field">
+
+                                                <div key={field.fieldName} class="header-field">
+
+                                                    <div class="field-label">
+                                                        {field.label}
+                                                    </div>
+
+                                                    <template if:true={field.isName}>
+                                                        <lightning-formatted-url value={achievement.recordUrl}
+                                                            label={field.displayValue}>
+                                                        </lightning-formatted-url>
+                                                    </template>
+
+                                                    <template if:false={field.isName}>
+                                                        <lightning-formatted-text value={field.displayValue}>
+                                                        </lightning-formatted-text>
+                                                    </template>
+
+                                                </div>
+
+                                            </template>
+
+                                        </div>
+
+
+                                        <!-- Scores Area -->
+                                        <div class="achievement-scores">
+
+                                            <template for:each={achievement.scoreFields} for:item="field">
+
+                                                <div key={field.fieldName} class="score-field">
+
+                                                    <div class="field-label">
+                                                        {field.label}
+                                                    </div>
+
+                                                    <div class="field-value">
+                                                        {field.displayValue}
+                                                    </div>
+
+                                                </div>
+
+                                            </template>
+
+                                        </div>
+
+
+                                        <!-- Details Area -->
+                                        <div class="achievement-details">
+
+                                            <template for:each={achievement.detailFields} for:item="field">
+
+                                                <div key={field.fieldName} class="detail-field">
+
+                                                    <div class="field-label">
+                                                        {field.label}
+                                                    </div>
+
+                                                    <lightning-formatted-text value={field.displayValue}>
+                                                    </lightning-formatted-text>
+
+                                                </div>
+
+                                            </template>
+
+                                        </div>
+
+                                    </article>
+
+                                </template>
+
+                            </lightning-accordion-section>
+
+                        </template>
+
+                    </lightning-accordion>
+
+                </template>
+
+            </template>
+
+
+            <template if:true={isFeedbackMode}>
+
+                <template if:true={hasRecords}>
+
+                    <lightning-accordion active-section-name={activeSectionName}>
+
+                        <template for:each={sections} for:item="section">
+
+                            <lightning-accordion-section key={section.name} name={section.name} label={section.label}>
+
+                                <!-- Feedback records in this year -->
+                                <template for:each={section.achievements} for:item="feedback">
+
+                                    <article key={feedback.recordId} class="achievement-card">
+
+                                        <div class="feedback-fields">
+
+                                            <template for:each={feedback.fields} for:item="field">
+
+                                                <div key={field.fieldName} class="detail-field">
+
+                                                    <div class="field-label">
+
+                                                        <span>
+                                                            {field.label}
+                                                        </span>
+
+                                                        <template if:true={field.helpText}>
+                                                            <lightning-helptext content={field.helpText}>
+                                                            </lightning-helptext>
+                                                        </template>
+
+                                                    </div>
+
+                                                    <template if:true={field.isName}>
+                                                        <template if:true={field.hasValue}>
+                                                            <lightning-formatted-url value={feedback.recordUrl}
+                                                                label={field.displayValue}>
+                                                            </lightning-formatted-url>
+                                                        </template>
+                                                        <template if:false={field.hasValue}>
+                                                            <lightning-formatted-text value={field.displayValue}>
+                                                            </lightning-formatted-text>
+                                                        </template>
+                                                    </template>
+
+                                                    <template if:false={field.isName}>
+                                                        <template if:true={field.isDate}>
+                                                            <template if:true={field.hasValue}>
+                                                                <lightning-formatted-date-time value={field.value}
+                                                                    year="numeric" month="short" day="2-digit"
+                                                                    time-zone="UTC">
+                                                                </lightning-formatted-date-time>
+                                                            </template>
+                                                            <template if:false={field.hasValue}>
+                                                                <lightning-formatted-text value={field.displayValue}>
+                                                                </lightning-formatted-text>
+                                                            </template>
+                                                        </template>
+
+                                                        <template if:true={field.isDateTime}>
+                                                            <template if:true={field.hasValue}>
+                                                                <lightning-formatted-date-time value={field.value}
+                                                                    year="numeric" month="short" day="2-digit"
+                                                                    hour="2-digit" minute="2-digit">
+                                                                </lightning-formatted-date-time>
+                                                            </template>
+                                                            <template if:false={field.hasValue}>
+                                                                <lightning-formatted-text value={field.displayValue}>
+                                                                </lightning-formatted-text>
+                                                            </template>
+                                                        </template>
+
+                                                        <template if:false={field.isDate}>
+                                                            <template if:false={field.isDateTime}>
+                                                                <lightning-formatted-text value={field.displayValue}>
+                                                                </lightning-formatted-text>
+                                                            </template>
+                                                        </template>
+                                                    </template>
+
+                                                </div>
+
+                                            </template>
+
+                                        </div>
+
+                                    </article>
+
+                                </template>
+
+                            </lightning-accordion-section>
+
+                        </template>
+
+                    </lightning-accordion>
+
+                </template>
+
+            </template>
+
+
+            <template if:false={hasRecords}>
+
+                <template if:false={isLoading}>
+
+                    <template if:false={error}>
+
+                        <div class="empty-state">
+
+                            <lightning-icon icon-name="utility:info" size="small">
+                            </lightning-icon>
+
+                            <p>
+                                {emptyMessage}
+                            </p>
+
+                        </div>
+
+                    </template>
+
+                </template>
+
+            </template>
+
+        </div>
+    </article>
+</template>
