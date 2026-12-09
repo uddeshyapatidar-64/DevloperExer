@@ -74,18 +74,21 @@
                 name="headerFieldSetName"
                 type="String"
                 label="Header Field Set"
+                datasource="apex://AchievementFieldSetPicklist"
                 default="Achievement_Header"/>
 
             <property
                 name="scoresFieldSetName"
                 type="String"
                 label="Scores Field Set"
+                datasource="apex://AchievementFieldSetPicklist"
                 default="Achievement_Scores"/>
 
             <property
                 name="detailsFieldSetName"
                 type="String"
                 label="Details Field Set"
+                datasource="apex://AchievementFieldSetPicklist"
                 default="Achievement_Details"/>
 
             <!-- Feedback Configuration -->
@@ -98,7 +101,8 @@
             <property
                 name="feedbackFieldSetName"
                 type="String"
-                label="Feedback Field Set"/>
+                label="Feedback Field Set"
+                datasource="apex://ReviewFeedbackFieldSetPicklist"/>
 
         </targetConfig>
     </targetConfigs>

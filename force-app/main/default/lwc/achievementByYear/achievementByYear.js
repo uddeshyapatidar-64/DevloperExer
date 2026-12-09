@@ -35,10 +35,10 @@ export default class AchievementTimeline extends LightningElement {
         consultantFieldApiName: '$consultantFieldApiName',
         dateFieldApiName: '$dateFieldApiName',
         recordTypeDeveloperName: '$recordTypeDeveloperName',
-        headerFieldSetName: '$headerFieldSetName',
-        scoresFieldSetName: '$scoresFieldSetName',
-        detailsFieldSetName: '$detailsFieldSetName',
-        feedbackFieldSetName: '$feedbackFieldSetName',
+        headerFieldSetName: '$effectiveHeaderFieldSetName',
+        scoresFieldSetName: '$effectiveScoresFieldSetName',
+        detailsFieldSetName: '$effectiveDetailsFieldSetName',
+        feedbackFieldSetName: '$effectiveFeedbackFieldSetName',
         sortOrder: '$sortOrder'
     })
     wiredTimeline(result) {
@@ -115,6 +115,22 @@ export default class AchievementTimeline extends LightningElement {
             return this.objectApiName;
         }
         return this.isFeedbackMode ? 'Review_Feedback__c' : 'Achievement__c';
+    }
+
+    get effectiveHeaderFieldSetName() {
+        return this.isAchievementMode ? this.headerFieldSetName : '';
+    }
+
+    get effectiveScoresFieldSetName() {
+        return this.isAchievementMode ? this.scoresFieldSetName : '';
+    }
+
+    get effectiveDetailsFieldSetName() {
+        return this.isAchievementMode ? this.detailsFieldSetName : '';
+    }
+
+    get effectiveFeedbackFieldSetName() {
+        return this.isFeedbackMode ? this.feedbackFieldSetName : '';
     }
 
     get isAchievementMode() {
