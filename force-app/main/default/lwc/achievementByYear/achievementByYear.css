@@ -50,6 +50,92 @@
     display: grid;
     grid-template-columns: 1fr;
     gap: 1rem;
+    padding-top: 0.75rem;
+}
+
+/* Year Average Box */
+.year-average-box {
+    background: #f3f3f3;
+    border: 1px solid #dddbda;
+    border-radius: 0.5rem;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.year-average-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #444444;
+    margin-bottom: 0.5rem;
+}
+
+.year-average-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.year-average-item {
+    min-width: 0;
+}
+
+/* Employer Feedback Card Header & Actions */
+.feedback-card-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid #dddbda;
+}
+
+.feedback-header-fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+}
+
+.feedback-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+}
+
+.achievement-count-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.65rem;
+    border-radius: 1rem;
+    background: #eef4ff;
+    color: #014486;
+    font-size: 0.75rem;
+    font-weight: 600;
+    border: 1px solid #c9ddff;
+}
+
+/* Custom 4-Rating Row */
+.feedback-ratings-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid #dddbda;
+}
+
+.rating-cell {
+    min-width: 0;
+}
+
+.rating-pill {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.25rem;
+    background: #f3f3f3;
+    font-weight: 600;
+    font-size: 0.875rem;
 }
 
 .detail-field {
@@ -80,8 +166,14 @@
 }
 
 /* Small screens */
-@media (max-width: 480px) {
+@media (max-width: 640px) {
+    .year-average-grid,
+    .feedback-ratings-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
 
+@media (max-width: 480px) {
     .achievement-header {
         flex-direction: column;
         gap: 0.75rem;

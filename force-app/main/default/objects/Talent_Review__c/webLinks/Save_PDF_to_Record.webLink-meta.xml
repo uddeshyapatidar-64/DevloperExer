@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WebLink xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Save_PDF_to_Record</fullName>
+    <availability>online</availability>
+    <displayType>button</displayType>
+    <height>600</height>
+    <linkType>page</linkType>
+    <masterLabel>Save PDF to Record</masterLabel>
+    <openType>noSidebar</openType>
+    <page>TalentReviewSavePdf</page>
+    <protected>false</protected>
+</WebLink>

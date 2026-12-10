@@ -1,113 +1,88 @@
 /**
  * @author Uddeshya Patidar
- * @Date 2026-12-08
+ * @Date 2026-12-09
  * @group Timeline
- * @description Generic Apex controller for the achievementByYear LWC. Queries consultant-related
- *              records (such as Achievement__c or Review_Feedback__c), resolves configured Field Sets,
- *              and groups the records by year.
+ * @description Generic Apex controller for achievementByYear. Queries consultant-related
+ *              records, resolves Field Sets, groups records by year, and computes optional
+ *              rating averages and linked achievement counts for Employer Feedback.
  * @see AchievementFieldSetPicklist
+ * @see ReviewFeedbackFieldSetPicklist
  */
 public with sharing class AchievementTimelineController {
 
-    /**
-     * @description Represents a single rendered field from a configured Field Set.
-     */
+    private static final List<String> RATING_FIELDS = new List<String>{
+        'Technical_Skill_Rating__c',
+        'Communication_Rating__c',
+        'Teamwork_Rating__c',
+        'Client_Impact_Rating__c',
+        'Overall_Rating__c'
+    };
+
     public class TimelineField {
-        @AuraEnabled
-        public String label { get; set; }
-
-        @AuraEnabled
-        public String fieldName { get; set; }
-
-        @AuraEnabled
-        public String value { get; set; }
-
-        @AuraEnabled
-        public String helpText { get; set; }
-
-        @AuraEnabled
-        public String dataType { get; set; }
+        @AuraEnabled public String label { get; set; }
+        @AuraEnabled public String fieldName { get; set; }
+        @AuraEnabled public String value { get; set; }
+        @AuraEnabled public String helpText { get; set; }
+        @AuraEnabled public String dataType { get; set; }
     }
 
-    /**
-     * @description Represents a single record card within a year group.
-     */
     public class TimelineRecord {
-        @AuraEnabled
-        public Id recordId { get; set; }
-
-        @AuraEnabled
-        public String name { get; set; }
-
-        @AuraEnabled
-        public List<TimelineField> headerFields { get; set; }
-
-        @AuraEnabled
-        public List<TimelineField> scoreFields { get; set; }
-
-        @AuraEnabled
-        public List<TimelineField> detailFields { get; set; }
-
-        @AuraEnabled
-        public List<TimelineField> fields { get; set; }
+        @AuraEnabled public Id recordId { get; set; }
+        @AuraEnabled public Id consultantId { get; set; }
+        @AuraEnabled public String name { get; set; }
+        @AuraEnabled public List<TimelineField> headerFields { get; set; }
+        @AuraEnabled public List<TimelineField> scoreFields { get; set; }
+        @AuraEnabled public List<TimelineField> detailFields { get; set; }
+        @AuraEnabled public List<TimelineField> fields { get; set; }
+        @AuraEnabled public Decimal technicalSkillRating { get; set; }
+        @AuraEnabled public Decimal communicationRating { get; set; }
+        @AuraEnabled public Decimal teamworkRating { get; set; }
+        @AuraEnabled public Decimal clientImpactRating { get; set; }
+        @AuraEnabled public Decimal overallRating { get; set; }
+        @AuraEnabled public Integer achievementCount { get; set; }
     }
 
-    /**
-     * @description Represents a year accordion section containing matching records.
-     */
     public class TimelineYearGroup {
-        @AuraEnabled
-        public String yearLabel { get; set; }
-
-        @AuraEnabled
-        public Integer count { get; set; }
-
-        @AuraEnabled
-        public List<TimelineRecord> records { get; set; }
+        @AuraEnabled public String yearLabel { get; set; }
+        @AuraEnabled public Integer count { get; set; }
+        @AuraEnabled public List<TimelineRecord> records { get; set; }
+        @AuraEnabled public Decimal avgTechnicalSkill { get; set; }
+        @AuraEnabled public Decimal avgCommunication { get; set; }
+        @AuraEnabled public Decimal avgTeamwork { get; set; }
+        @AuraEnabled public Decimal avgClientImpact { get; set; }
+        @AuraEnabled public Decimal avgOverall { get; set; }
     }
 
     private class FieldInfo {
         String label;
-        String fieldName;
-        String relationshipName;
+        String fieldPath;
+        String lookupRelName;
         String helpText;
         Schema.DisplayType dataType;
 
-        FieldInfo(
-            String label,
-            String fieldName,
-            String relationshipName,
-            String helpText,
-            Schema.DisplayType dataType
-        ) {
+        FieldInfo(String label, String fieldPath, String lookupRelName, String helpText, Schema.DisplayType dataType) {
             this.label = label;
-            this.fieldName = fieldName;
-            this.relationshipName = relationshipName;
+            this.fieldPath = fieldPath;
+            this.lookupRelName = lookupRelName;
             this.helpText = helpText;
             this.dataType = dataType;
         }
     }
 
     /**
-     * @description Retrieves timeline records for a Consultant or Talent Review, grouped by year.
-     * @param recordId Record ID of the current Consultant__c or Talent_Review__c page.
-     * @param objectApiName API name of the target SObject to query (e.g., Achievement__c, Review_Feedback__c).
-     * @param consultantFieldApiName API name of the lookup/master-detail field referencing Consultant__c.
-     * @param dateFieldApiName API name of the Date or DateTime field used to group records by year.
+     * @description Queries consultant records for the configured object/Field Sets and groups them by year.
+     * @param recordId Current Consultant__c or Talent_Review__c record ID.
+     * @param objectApiName Target SObject API name (e.g., Achievement__c, Review_Feedback__c).
+     * @param consultantFieldApiName Lookup/Master-Detail field API name referencing Consultant__c.
+     * @param dateFieldApiName Date or DateTime field API name used for year grouping.
      * @param recordTypeDeveloperName Optional RecordType DeveloperName filter.
-     * @param headerFieldSetName Optional Field Set API name for the Achievement header area.
-     * @param scoresFieldSetName Optional Field Set API name for the Achievement scores area.
-     * @param detailsFieldSetName Optional Field Set API name for the Achievement details area.
-     * @param feedbackFieldSetName Optional Field Set API name for the Feedback card layout.
+     * @param headerFieldSetName Optional Field Set for card header fields.
+     * @param scoresFieldSetName Optional Field Set for Achievement score fields.
+     * @param detailsFieldSetName Optional Field Set for Achievement detail fields.
+     * @param feedbackFieldSetName Optional Field Set for Feedback body fields.
      * @param sortOrder Year sort direction ('NEWEST' or 'OLDEST').
-     * @return List<TimelineYearGroup> Year-grouped timeline records in the requested sort order.
-     * @throws AuraHandledException When inputs, object/field permissions, or configured Field Sets are invalid.
-     * @example
-     * List<AchievementTimelineController.TimelineYearGroup> groups =
-     *     AchievementTimelineController.getTimeline(
-     *         consultantId, 'Review_Feedback__c', 'Consultant__c', 'Date__c',
-     *         'Self_Review', null, null, null, 'Self_Review_Fields', 'NEWEST'
-     *     );
+     * @param includeFeedbackExtras Loads ratings, year averages, and linked achievement counts when true.
+     * @return List<TimelineYearGroup> Sorted year groups containing formatted timeline records.
      */
     @AuraEnabled(cacheable=true)
     public static List<TimelineYearGroup> getTimeline(
@@ -120,497 +95,261 @@ public with sharing class AchievementTimelineController {
         String scoresFieldSetName,
         String detailsFieldSetName,
         String feedbackFieldSetName,
-        String sortOrder
+        String sortOrder,
+        Boolean includeFeedbackExtras
     ) {
-        if (recordId == null) {
-            throw new AuraHandledException('A record ID is required.');
-        }
-
-        Id consultantId = resolveConsultantId(recordId);
+        Id consultantId = ConsultantSummaryController.resolveConsultantId(recordId);
         if (consultantId == null) {
             return new List<TimelineYearGroup>();
         }
 
-        if (String.isBlank(objectApiName)) {
-            throw new AuraHandledException('An object API name is required.');
+        Schema.SObjectType targetType = String.isBlank(objectApiName)
+            ? null
+            : Schema.getGlobalDescribe().get(objectApiName);
+        if (targetType == null) {
+            throw new AuraHandledException('Configured object not found: ' + objectApiName);
         }
 
-        Map<String, Schema.SObjectType> globalDescribe = Schema.getGlobalDescribe();
-        if (!globalDescribe.containsKey(objectApiName)) {
-            throw new AuraHandledException('The configured object does not exist.');
+        Schema.DescribeSObjectResult objDescribe = targetType.getDescribe();
+        Map<String, Schema.SObjectField> objFields = objDescribe.fields.getMap();
+        if (!objFields.containsKey(consultantFieldApiName) || !objFields.containsKey(dateFieldApiName)) {
+            throw new AuraHandledException('Invalid Consultant or Date field configuration.');
         }
 
-        Schema.DescribeSObjectResult objectDescribe =
-            globalDescribe.get(objectApiName).getDescribe();
+        Map<String, List<FieldInfo>> fsMap = new Map<String, List<FieldInfo>>{
+            'header' => getFieldSetFields(objDescribe, headerFieldSetName),
+            'scores' => getFieldSetFields(objDescribe, scoresFieldSetName),
+            'details' => getFieldSetFields(objDescribe, detailsFieldSetName),
+            'feedback' => getFieldSetFields(objDescribe, feedbackFieldSetName)
+        };
 
-        if (!objectDescribe.isAccessible()) {
-            throw new AuraHandledException(
-                'You do not have permission to access this object.'
-            );
+        Boolean hasName = objFields.containsKey('Name');
+        Set<String> selectFields = new Set<String>{ 'Id', consultantFieldApiName, dateFieldApiName };
+        if (hasName) {
+            selectFields.add('Name');
         }
-
-        Map<String, Schema.SObjectField> objectFields = objectDescribe.fields.getMap();
-
-        if (
-            String.isBlank(consultantFieldApiName) ||
-            !objectFields.containsKey(consultantFieldApiName)
-        ) {
-            throw new AuraHandledException(
-                'The configured Consultant lookup field does not exist.'
-            );
-        }
-
-        Schema.DescribeFieldResult consultantFieldDescribe =
-            objectFields.get(consultantFieldApiName).getDescribe();
-
-        if (
-            !consultantFieldDescribe.isAccessible() ||
-            consultantFieldDescribe.getType() != Schema.DisplayType.Reference
-        ) {
-            throw new AuraHandledException(
-                'The configured Consultant field must be an accessible lookup field.'
-            );
-        }
-
-        Boolean referencesConsultant = false;
-        for (Schema.SObjectType referenceType : consultantFieldDescribe.getReferenceTo()) {
-            if (referenceType == Consultant__c.SObjectType) {
-                referencesConsultant = true;
-                break;
+        for (List<FieldInfo> infos : fsMap.values()) {
+            for (FieldInfo f : infos) {
+                selectFields.add(f.fieldPath);
+                if (String.isNotBlank(f.lookupRelName)) {
+                    selectFields.add(f.lookupRelName + '.Name');
+                }
             }
         }
 
-        if (!referencesConsultant) {
-            throw new AuraHandledException(
-                'The configured lookup field must reference Consultant.'
-            );
+        Boolean loadExtras = includeFeedbackExtras == true && objectApiName.equalsIgnoreCase('Review_Feedback__c');
+        if (loadExtras) {
+            for (String rf : RATING_FIELDS) {
+                if (objFields.containsKey(rf) && objFields.get(rf).getDescribe().isAccessible()) {
+                    selectFields.add(rf);
+                }
+            }
         }
 
-        if (
-            String.isBlank(dateFieldApiName) ||
-            !objectFields.containsKey(dateFieldApiName)
-        ) {
-            throw new AuraHandledException('The configured date field does not exist.');
-        }
-
-        Schema.DescribeFieldResult dateDescribe =
-            objectFields.get(dateFieldApiName).getDescribe();
-
-        if (
-            !dateDescribe.isAccessible() ||
-            (
-                dateDescribe.getType() != Schema.DisplayType.Date &&
-                dateDescribe.getType() != Schema.DisplayType.DateTime
-            )
-        ) {
-            throw new AuraHandledException(
-                'The configured date field must be an accessible Date or DateTime field.'
-            );
-        }
-
-        Map<String, List<FieldInfo>> fieldSetGroups = new Map<String, List<FieldInfo>>{
-            'header' => getFieldSetFields(objectDescribe, headerFieldSetName),
-            'scores' => getFieldSetFields(objectDescribe, scoresFieldSetName),
-            'details' => getFieldSetFields(objectDescribe, detailsFieldSetName),
-            'feedback' => getFieldSetFields(objectDescribe, feedbackFieldSetName)
-        };
-
-        Set<String> selectedFields = new Set<String>{
-            'Id',
-            consultantFieldApiName,
-            dateFieldApiName
-        };
-
-        Boolean hasNameField = objectFields.containsKey('Name');
-        if (hasNameField) {
-            selectedFields.add('Name');
-        }
-
-        for (List<FieldInfo> fields : fieldSetGroups.values()) {
-            addFieldNames(selectedFields, fields);
-        }
-
-        List<String> fieldList = new List<String>(selectedFields);
-        fieldList.sort();
-
-        String query =
-            'SELECT ' + String.join(fieldList, ', ') +
-            ' FROM ' + objectApiName +
+        String query = 'SELECT ' + String.join(new List<String>(selectFields), ', ') +
+            ' FROM ' + objDescribe.getName() +
             ' WHERE ' + consultantFieldApiName + ' = :consultantId';
 
-        if (!String.isBlank(recordTypeDeveloperName)) {
-            if (!objectFields.containsKey('RecordTypeId')) {
-                throw new AuraHandledException(
-                    'Record types are not configured for ' + objectApiName + '.'
-                );
-            }
+        if (!String.isBlank(recordTypeDeveloperName) && objFields.containsKey('RecordTypeId')) {
             query += ' AND RecordType.DeveloperName = :recordTypeDeveloperName';
         }
 
-        String orderDirection =
-            sortOrder != null && sortOrder.equalsIgnoreCase('OLDEST')
-                ? 'ASC'
-                : 'DESC';
-
-        query += ' ORDER BY ' + dateFieldApiName + ' ' + orderDirection;
+        String dir = (sortOrder != null && sortOrder.equalsIgnoreCase('OLDEST')) ? 'ASC' : 'DESC';
+        query += ' ORDER BY ' + dateFieldApiName + ' ' + dir;
 
         List<SObject> records = Database.query(query, AccessLevel.USER_MODE);
+        Map<Id, Integer> achCounts = (loadExtras && !records.isEmpty())
+            ? getLinkedAchievementCounts(records)
+            : new Map<Id, Integer>();
 
-        Map<Integer, TimelineYearGroup> groupsByYear = new Map<Integer, TimelineYearGroup>();
-        List<Integer> years = new List<Integer>();
-        TimelineYearGroup undatedGroup;
+        return groupByYear(records, dateFieldApiName, objFields.get(dateFieldApiName).getDescribe().getType(),
+            consultantId, hasName, fsMap, selectFields, loadExtras, achCounts, dir);
+    }
 
-        for (SObject record : records) {
-            Object dateValue = record.get(dateFieldApiName);
-            Integer yearValue;
+    private static List<TimelineYearGroup> groupByYear(
+        List<SObject> records,
+        String dateField,
+        Schema.DisplayType dateType,
+        Id consultantId,
+        Boolean hasName,
+        Map<String, List<FieldInfo>> fsMap,
+        Set<String> selectFields,
+        Boolean loadExtras,
+        Map<Id, Integer> achCounts,
+        String dir
+    ) {
+        Map<Integer, TimelineYearGroup> byYear = new Map<Integer, TimelineYearGroup>();
+        Map<String, List<SObject>> rawByLabel = new Map<String, List<SObject>>();
+        TimelineYearGroup undated;
 
-            if (dateValue != null) {
-                yearValue = dateDescribe.getType() == Schema.DisplayType.Date
-                    ? ((Date) dateValue).year()
-                    : ((Datetime) dateValue).year();
-            }
+        for (SObject rec : records) {
+            Object dt = rec.get(dateField);
+            Integer yr = dt == null ? null : (dateType == Schema.DisplayType.Date ? ((Date) dt).year() : ((Datetime) dt).year());
+            String label = yr == null ? 'Undated' : String.valueOf(yr);
 
-            String yearLabel = yearValue == null ? 'Undated' : String.valueOf(yearValue);
-            TimelineYearGroup yearGroup;
-
-            if (yearValue == null) {
-                if (undatedGroup == null) {
-                    undatedGroup = createYearGroup(yearLabel);
+            TimelineYearGroup grp;
+            if (yr == null) {
+                if (undated == null) {
+                    undated = initGroup(label);
                 }
-                yearGroup = undatedGroup;
+                grp = undated;
             } else {
-                if (!groupsByYear.containsKey(yearValue)) {
-                    yearGroup = createYearGroup(yearLabel);
-                    groupsByYear.put(yearValue, yearGroup);
-                    years.add(yearValue);
-                } else {
-                    yearGroup = groupsByYear.get(yearValue);
+                if (!byYear.containsKey(yr)) {
+                    byYear.put(yr, initGroup(label));
                 }
+                grp = byYear.get(yr);
             }
 
-            TimelineRecord timelineRecord = new TimelineRecord();
-            timelineRecord.recordId = (Id) record.get('Id');
-            timelineRecord.name = hasNameField ? String.valueOf(record.get('Name')) : '';
-            timelineRecord.headerFields = buildFields(record, fieldSetGroups.get('header'));
-            timelineRecord.scoreFields = buildFields(record, fieldSetGroups.get('scores'));
-            timelineRecord.detailFields = buildFields(record, fieldSetGroups.get('details'));
-            timelineRecord.fields = buildFields(record, fieldSetGroups.get('feedback'));
+            if (!rawByLabel.containsKey(label)) {
+                rawByLabel.put(label, new List<SObject>());
+            }
+            rawByLabel.get(label).add(rec);
 
-            yearGroup.records.add(timelineRecord);
-            yearGroup.count++;
+            TimelineRecord item = new TimelineRecord();
+            item.recordId = (Id) rec.get('Id');
+            item.consultantId = consultantId;
+            item.name = hasName ? String.valueOf(rec.get('Name')) : '';
+            item.headerFields = buildFields(rec, fsMap.get('header'));
+            item.scoreFields = buildFields(rec, fsMap.get('scores'));
+            item.detailFields = buildFields(rec, fsMap.get('details'));
+            item.fields = buildFields(rec, fsMap.get('feedback'));
+
+            if (loadExtras) {
+                item.technicalSkillRating = selectFields.contains('Technical_Skill_Rating__c') ? (Decimal) rec.get('Technical_Skill_Rating__c') : null;
+                item.communicationRating = selectFields.contains('Communication_Rating__c') ? (Decimal) rec.get('Communication_Rating__c') : null;
+                item.teamworkRating = selectFields.contains('Teamwork_Rating__c') ? (Decimal) rec.get('Teamwork_Rating__c') : null;
+                item.clientImpactRating = selectFields.contains('Client_Impact_Rating__c') ? (Decimal) rec.get('Client_Impact_Rating__c') : null;
+                item.overallRating = selectFields.contains('Overall_Rating__c') ? (Decimal) rec.get('Overall_Rating__c') : null;
+                item.achievementCount = achCounts.containsKey(item.recordId) ? achCounts.get(item.recordId) : 0;
+            }
+
+            grp.records.add(item);
+            grp.count++;
         }
 
+        List<Integer> years = new List<Integer>(byYear.keySet());
         years.sort();
         List<TimelineYearGroup> result = new List<TimelineYearGroup>();
 
-        if (orderDirection == 'DESC') {
+        if (dir == 'DESC') {
             for (Integer i = years.size() - 1; i >= 0; i--) {
-                result.add(groupsByYear.get(years[i]));
+                result.add(byYear.get(years[i]));
             }
         } else {
-            for (Integer yearValue : years) {
-                result.add(groupsByYear.get(yearValue));
+            for (Integer yr : years) {
+                result.add(byYear.get(yr));
             }
         }
-
-        if (undatedGroup != null) {
-            result.add(undatedGroup);
+        if (undated != null) {
+            result.add(undated);
         }
 
+        if (loadExtras) {
+            for (TimelineYearGroup grp : result) {
+                List<SObject> yrRecs = rawByLabel.get(grp.yearLabel);
+                grp.avgTechnicalSkill = avgRating(yrRecs, selectFields, 'Technical_Skill_Rating__c');
+                grp.avgCommunication = avgRating(yrRecs, selectFields, 'Communication_Rating__c');
+                grp.avgTeamwork = avgRating(yrRecs, selectFields, 'Teamwork_Rating__c');
+                grp.avgClientImpact = avgRating(yrRecs, selectFields, 'Client_Impact_Rating__c');
+                grp.avgOverall = avgRating(yrRecs, selectFields, 'Overall_Rating__c');
+            }
+        }
         return result;
     }
 
-    /**
-     * @description Initializes an empty TimelineYearGroup for the given year label.
-     * @param yearLabel Display label for the year group (e.g., '2026' or 'Undated').
-     * @return TimelineYearGroup Initialized year group instance.
-     */
-    private static TimelineYearGroup createYearGroup(String yearLabel) {
-        TimelineYearGroup yearGroup = new TimelineYearGroup();
-        yearGroup.yearLabel = yearLabel;
-        yearGroup.count = 0;
-        yearGroup.records = new List<TimelineRecord>();
-        return yearGroup;
+    private static TimelineYearGroup initGroup(String label) {
+        TimelineYearGroup grp = new TimelineYearGroup();
+        grp.yearLabel = label;
+        grp.count = 0;
+        grp.records = new List<TimelineRecord>();
+        return grp;
     }
 
-    /**
-     * @description Resolves the Consultant__c ID from either a Consultant__c or Talent_Review__c record ID.
-     * @param recordId Record ID from the Lightning Record Page.
-     * @return Id Resolved Consultant__c record ID, or null if not found.
-     * @throws AuraHandledException When recordId belongs to an unsupported SObject type.
-     */
-    private static Id resolveConsultantId(Id recordId) {
-        Schema.SObjectType objectType = recordId.getSObjectType();
-
-        if (objectType == Consultant__c.SObjectType) {
-            List<Consultant__c> consultants = [
-                SELECT Id
-                FROM Consultant__c
-                WHERE Id = :recordId
-                WITH USER_MODE
-                LIMIT 1
-            ];
-            return consultants.isEmpty() ? null : consultants[0].Id;
+    private static Decimal avgRating(List<SObject> recs, Set<String> selectFields, String fieldName) {
+        if (recs == null || !selectFields.contains(fieldName)) {
+            return null;
         }
-
-        if (objectType == Talent_Review__c.SObjectType) {
-            List<Talent_Review__c> reviews = [
-                SELECT Consultant__c
-                FROM Talent_Review__c
-                WHERE Id = :recordId
-                WITH USER_MODE
-                LIMIT 1
-            ];
-            return reviews.isEmpty() ? null : reviews[0].Consultant__c;
+        Decimal total = 0;
+        Integer cnt = 0;
+        for (SObject r : recs) {
+            Decimal val = (Decimal) r.get(fieldName);
+            if (val != null) {
+                total += val;
+                cnt++;
+            }
         }
-
-        throw new AuraHandledException(
-            'This component only supports Consultant and Talent Review records.'
-        );
+        return cnt == 0 ? null : (total / cnt).setScale(2, RoundingMode.HALF_UP);
     }
 
-    /**
-     * @description Reads accessible direct fields from a configured Field Set on the target object.
-     * @param objectDescribe Describe result of the target SObject.
-     * @param fieldSetName API name of the Field Set to resolve.
-     * @return List<FieldInfo> Accessible field metadata entries from the Field Set.
-     * @throws AuraHandledException When a non-blank Field Set name does not exist on the object.
-     */
-    private static List<FieldInfo> getFieldSetFields(
-        Schema.DescribeSObjectResult objectDescribe,
-        String fieldSetName
-    ) {
+    private static Map<Id, Integer> getLinkedAchievementCounts(List<SObject> feedbackRecords) {
+        Set<Id> ids = new Set<Id>();
+        for (SObject r : feedbackRecords) {
+            ids.add((Id) r.get('Id'));
+        }
+        Map<Id, Integer> counts = new Map<Id, Integer>();
+        for (AggregateResult agg : [
+            SELECT Review_Feedback__c fid, COUNT(Id) cnt
+            FROM Achievement__c
+            WHERE Review_Feedback__c IN :ids
+            WITH USER_MODE
+            GROUP BY Review_Feedback__c
+        ]) {
+            counts.put((Id) agg.get('fid'), (Integer) agg.get('cnt'));
+        }
+        return counts;
+    }
+
+    private static List<FieldInfo> getFieldSetFields(Schema.DescribeSObjectResult objDescribe, String fieldSetName) {
         if (String.isBlank(fieldSetName)) {
             return new List<FieldInfo>();
         }
-
-        Map<String, Schema.FieldSet> fieldSets = objectDescribe.fieldSets.getMap();
-        if (!fieldSets.containsKey(fieldSetName)) {
+        Schema.FieldSet fs = objDescribe.fieldSets.getMap().get(fieldSetName);
+        if (fs == null) {
             throw new AuraHandledException('Field Set not found: ' + fieldSetName);
         }
 
-        Map<String, Schema.SObjectField> objectFields = objectDescribe.fields.getMap();
         List<FieldInfo> result = new List<FieldInfo>();
-
-        for (Schema.FieldSetMember member : fieldSets.get(fieldSetName).getFields()) {
-            String fieldName = member.getFieldPath();
-
-            // Direct fields only; cross-object paths in field sets are skipped
-            if (fieldName.contains('.')) {
+        for (Schema.FieldSetMember member : fs.getFields()) {
+            String path = member.getFieldPath();
+            Schema.DescribeFieldResult d = member.getSObjectField().getDescribe();
+            if (path.countMatches('.') > 1 || !d.isAccessible()) {
                 continue;
             }
-
-            Schema.SObjectField fieldToken = objectFields.get(fieldName);
-            if (fieldToken == null) {
-                continue;
-            }
-
-            Schema.DescribeFieldResult fieldDescribe = fieldToken.getDescribe();
-            if (!fieldDescribe.isAccessible()) {
-                continue;
-            }
-
-            String relationshipName = null;
-            if (
-                fieldDescribe.getType() == Schema.DisplayType.Reference &&
-                !fieldDescribe.isNamePointing() &&
-                String.isNotBlank(fieldDescribe.getRelationshipName())
-            ) {
-                relationshipName = fieldDescribe.getRelationshipName();
-            }
-
-            result.add(
-                new FieldInfo(
-                    member.getLabel(),
-                    fieldName,
-                    relationshipName,
-                    fieldDescribe.getInlineHelpText(),
-                    fieldDescribe.getType()
-                )
-            );
+            String lookupRel = (!path.contains('.') && d.getType() == Schema.DisplayType.Reference &&
+                !d.isNamePointing() && String.isNotBlank(d.getRelationshipName()))
+                ? d.getRelationshipName()
+                : null;
+            result.add(new FieldInfo(member.getLabel(), path, lookupRel, d.getInlineHelpText(), d.getType()));
         }
-
         return result;
     }
 
-    /**
-     * @description Adds field API names (and parent Name paths for lookups) to the SOQL select set.
-     * @param selectedFields Mutable set of SOQL field paths.
-     * @param fields Field metadata list to collect from.
-     */
-    private static void addFieldNames(
-        Set<String> selectedFields,
-        List<FieldInfo> fields
-    ) {
-        for (FieldInfo field : fields) {
-            selectedFields.add(field.fieldName);
-            if (String.isNotBlank(field.relationshipName)) {
-                selectedFields.add(field.relationshipName + '.Name');
-            }
-        }
-    }
-
-    /**
-     * @description Converts an SObject record's values into TimelineField wrappers for LWC rendering.
-     * @param record Queried SObject record.
-     * @param fields Field metadata list describing which fields to extract.
-     * @return List<TimelineField> Formatted field wrappers.
-     */
-    private static List<TimelineField> buildFields(
-        SObject record,
-        List<FieldInfo> fields
-    ) {
+    private static List<TimelineField> buildFields(SObject record, List<FieldInfo> fields) {
         List<TimelineField> result = new List<TimelineField>();
-
-        for (FieldInfo field : fields) {
+        for (FieldInfo f : fields) {
             TimelineField item = new TimelineField();
-            item.label = field.label;
-            item.fieldName = field.fieldName;
-            item.helpText = field.helpText;
-            item.dataType = String.valueOf(field.dataType);
+            item.label = f.label;
+            item.fieldName = f.fieldPath;
+            item.helpText = f.helpText;
+            item.dataType = String.valueOf(f.dataType);
 
-            if (String.isNotBlank(field.relationshipName)) {
-                SObject parentRecord = record.getSObject(field.relationshipName);
-                Object parentName = parentRecord != null ? parentRecord.get('Name') : null;
-                item.value = parentName == null ? '' : String.valueOf(parentName);
+            Object val;
+            if (f.fieldPath.contains('.')) {
+                List<String> parts = f.fieldPath.split('\\.');
+                SObject parentRec = record.getSObject(parts[0]);
+                val = parentRec == null ? null : parentRec.get(parts[1]);
+            } else if (String.isNotBlank(f.lookupRelName)) {
+                SObject parentRec = record.getSObject(f.lookupRelName);
+                val = parentRec == null ? null : parentRec.get('Name');
             } else {
-                Object fieldValue = record.get(field.fieldName);
-                if (fieldValue == null) {
-                    item.value = '';
-                } else if (field.dataType == Schema.DisplayType.DateTime) {
-                    item.value = ((Datetime) fieldValue).formatGmt('yyyy-MM-dd\'T\'HH:mm:ss\'Z\'');
-                } else {
-                    item.value = String.valueOf(fieldValue);
-                }
+                val = record.get(f.fieldPath);
             }
 
+            item.value = val == null ? '' : (f.dataType == Schema.DisplayType.DateTime
+                ? ((Datetime) val).formatGmt('yyyy-MM-dd\'T\'HH:mm:ss\'Z\'')
+                : String.valueOf(val));
             result.add(item);
         }
-
         return result;
-    }
-
-    /**
-     * @description Legacy wrapper method retained for backwards compatibility with Achievement-only callers.
-     * @param recordId Record ID of the current Consultant__c or Talent_Review__c page.
-     * @param headerFieldSetName Field Set API name for the Achievement header area.
-     * @param scoresFieldSetName Field Set API name for the Achievement scores area.
-     * @param detailsFieldSetName Field Set API name for the Achievement details area.
-     * @param sortOrder Year sort direction ('NEWEST' or 'OLDEST').
-     * @return List<YearGroup> Year-grouped Achievement cards.
-     * @throws AuraHandledException When inputs or configured Field Sets are invalid.
-     */
-    @AuraEnabled(cacheable=true)
-    public static List<YearGroup> getAchievementTimeline(
-        Id recordId,
-        String headerFieldSetName,
-        String scoresFieldSetName,
-        String detailsFieldSetName,
-        String sortOrder
-    ) {
-        List<TimelineYearGroup> genericGroups = getTimeline(
-            recordId,
-            'Achievement__c',
-            'Consultant__c',
-            'Date__c',
-            null,
-            headerFieldSetName,
-            scoresFieldSetName,
-            detailsFieldSetName,
-            null,
-            sortOrder
-        );
-
-        List<YearGroup> result = new List<YearGroup>();
-
-        for (TimelineYearGroup genericGroup : genericGroups) {
-            YearGroup oldGroup = new YearGroup();
-            oldGroup.yearLabel = genericGroup.yearLabel;
-            oldGroup.count = genericGroup.count;
-            oldGroup.achievements = new List<AchievementCard>();
-
-            for (TimelineRecord genericRecord : genericGroup.records) {
-                AchievementCard oldCard = new AchievementCard();
-                oldCard.recordId = genericRecord.recordId;
-                oldCard.name = genericRecord.name;
-                oldCard.headerFields = convertToAchievementFields(genericRecord.headerFields);
-                oldCard.scoreFields = convertToAchievementFields(genericRecord.scoreFields);
-                oldCard.detailFields = convertToAchievementFields(genericRecord.detailFields);
-                oldGroup.achievements.add(oldCard);
-            }
-
-            result.add(oldGroup);
-        }
-
-        return result;
-    }
-
-    /**
-     * @description Maps generic TimelineField wrappers to legacy AchievementField wrappers.
-     * @param genericFields Generic field wrappers to convert.
-     * @return List<AchievementField> Converted legacy field wrappers.
-     */
-    private static List<AchievementField> convertToAchievementFields(
-        List<TimelineField> genericFields
-    ) {
-        List<AchievementField> result = new List<AchievementField>();
-
-        for (TimelineField genericField : genericFields) {
-            AchievementField oldField = new AchievementField();
-            oldField.label = genericField.label;
-            oldField.fieldName = genericField.fieldName;
-            oldField.value = genericField.value;
-            result.add(oldField);
-        }
-
-        return result;
-    }
-
-    /**
-     * @description Legacy field wrapper retained for backwards compatibility.
-     */
-    public class AchievementField {
-        @AuraEnabled
-        public String label { get; set; }
-
-        @AuraEnabled
-        public String fieldName { get; set; }
-
-        @AuraEnabled
-        public String value { get; set; }
-    }
-
-    /**
-     * @description Legacy card wrapper retained for backwards compatibility.
-     */
-    public class AchievementCard {
-        @AuraEnabled
-        public Id recordId { get; set; }
-
-        @AuraEnabled
-        public String name { get; set; }
-
-        @AuraEnabled
-        public List<AchievementField> headerFields { get; set; }
-
-        @AuraEnabled
-        public List<AchievementField> scoreFields { get; set; }
-
-        @AuraEnabled
-        public List<AchievementField> detailFields { get; set; }
-    }
-
-    /**
-     * @description Legacy year group wrapper retained for backwards compatibility.
-     */
-    public class YearGroup {
-        @AuraEnabled
-        public String yearLabel { get; set; }
-
-        @AuraEnabled
-        public Integer count { get; set; }
-
-        @AuraEnabled
-        public List<AchievementCard> achievements { get; set; }
     }
 }

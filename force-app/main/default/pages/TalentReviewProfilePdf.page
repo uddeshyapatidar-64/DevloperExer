@@ -1,0 +1,140 @@
+<apex:page controller="TalentReviewProfileController"
+           renderAs="pdf"
+           applyBodyTag="false"
+           showHeader="false"
+           sidebar="false"
+           standardStylesheets="false">
+<html>
+<head>
+    <style>
+        @page {
+            size: A4;
+            margin: 18mm 14mm 20mm 14mm;
+            @bottom-left {
+                content: "Created on {!generatedDateText}";
+                font-family: Arial, sans-serif;
+                font-size: 9pt;
+                color: #666666;
+            }
+            @bottom-right {
+                content: "Page " counter(page) " of " counter(pages);
+                font-family: Arial, sans-serif;
+                font-size: 9pt;
+                color: #666666;
+            }
+        }
+        body { font-family: Arial, sans-serif; font-size: 10pt; color: #222222; }
+        h2 { color: #032d60; font-size: 12pt; border-bottom: 1px solid #cccccc; padding-bottom: 4px; margin: 16px 0 8px 0; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+        th, td { border: 1px solid #dddddd; padding: 6px 8px; text-align: left; vertical-align: top; }
+        th { background-color: #f3f3f3; font-size: 9pt; }
+        .no-border td { border: none; padding: 2px 8px 2px 0; }
+        .label { font-size: 8pt; color: #666666; }
+        .card { border: 1px solid #dddddd; padding: 8px 10px; margin-bottom: 8px; page-break-inside: avoid; }
+    </style>
+</head>
+<body>
+
+    <!-- Header: Logo + Review Name -->
+    <table class="no-border" style="border-bottom: 2px solid #0176d3; padding-bottom: 8px;">
+        <tr>
+            <td>
+                <apex:image url="{!$Resource.TalentBridgeLogo}" height="36"/>
+            </td>
+            <td style="text-align: right;">
+                <div style="font-size: 16pt; font-weight: bold; color: #032d60;">{!review.Name}</div>
+                <div style="font-size: 11pt; font-weight: bold; color: #0176d3;">{!consultantName}</div>
+                <div class="label">{!review.Employer__r.Name} | {!review.Status__c}</div>
+            </td>
+        </tr>
+    </table>
+
+    <!-- Consultant Summary -->
+    <h2>Consultant Summary</h2>
+    <table>
+        <tr>
+            <apex:repeat value="{!summaryFields}" var="f">
+                <td>
+                    <div class="label">{!f.label}</div>
+                    <strong>{!f.value}</strong>
+                </td>
+            </apex:repeat>
+        </tr>
+    </table>
+
+    <!-- Average Ratings per Year -->
+    <h2>Average Ratings by Year</h2>
+    <apex:outputPanel rendered="{!ratingYears.size > 0}">
+        <table>
+            <tr>
+                <th>Year</th>
+                <th>Technical Skill</th>
+                <th>Communication</th>
+                <th>Teamwork</th>
+                <th>Client Impact</th>
+                <th>Overall Rating</th>
+            </tr>
+            <apex:repeat value="{!ratingYears}" var="yr">
+                <tr>
+                    <td><strong>{!yr.yearLabel}</strong></td>
+                    <td>{!yr.avgTechnicalSkill}</td>
+                    <td>{!yr.avgCommunication}</td>
+                    <td>{!yr.avgTeamwork}</td>
+                    <td>{!yr.avgClientImpact}</td>
+                    <td><strong>{!yr.avgOverall}</strong></td>
+                </tr>
+            </apex:repeat>
+        </table>
+    </apex:outputPanel>
+    <apex:outputPanel rendered="{!ratingYears.size == 0}">
+        <p>No employer feedback ratings recorded yet.</p>
+    </apex:outputPanel>
+
+    <!-- Achievements (Newest First) -->
+    <h2>Achievements</h2>
+    <apex:outputPanel rendered="{!achievementYears.size > 0}">
+        <apex:repeat value="{!achievementYears}" var="ay">
+            <p style="font-weight: bold; color: #0176d3; margin: 10px 0 4px 0;">
+                {!ay.yearLabel} ({!ay.count})
+            </p>
+            <apex:repeat value="{!ay.records}" var="ach">
+                <div class="card">
+                    <table class="no-border">
+                        <tr>
+                            <apex:repeat value="{!ach.headerFields}" var="hf">
+                                <td>
+                                    <div class="label">{!hf.label}</div>
+                                    <strong>{!hf.value}</strong>
+                                </td>
+                            </apex:repeat>
+                        </tr>
+                    </table>
+                    <table class="no-border" style="border-top: 1px solid #eeeeee; margin-top: 4px;">
+                        <tr>
+                            <apex:repeat value="{!ach.scoreFields}" var="sf">
+                                <td>
+                                    <div class="label">{!sf.label}</div>
+                                    <span>{!sf.value}</span>
+                                </td>
+                            </apex:repeat>
+                        </tr>
+                    </table>
+                    <div style="border-top: 1px solid #eeeeee; padding-top: 4px;">
+                        <apex:repeat value="{!ach.detailFields}" var="df">
+                            <div style="margin-top: 4px;">
+                                <div class="label">{!df.label}</div>
+                                <div>{!df.value}</div>
+                            </div>
+                        </apex:repeat>
+                    </div>
+                </div>
+            </apex:repeat>
+        </apex:repeat>
+    </apex:outputPanel>
+    <apex:outputPanel rendered="{!achievementYears.size == 0}">
+        <p>No achievements recorded yet.</p>
+    </apex:outputPanel>
+
+</body>
+</html>
+</apex:page>

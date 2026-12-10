@@ -99,10 +99,42 @@
                 label="Record Type Developer Name"/>
 
             <property
+                name="feedbackHeaderFieldSetName"
+                type="String"
+                label="Feedback Header Field Set"
+                datasource="apex://ReviewFeedbackFieldSetPicklist"/>
+
+            <property
                 name="feedbackFieldSetName"
                 type="String"
                 label="Feedback Field Set"
                 datasource="apex://ReviewFeedbackFieldSetPicklist"/>
+
+            <!-- Employer Feedback Extras -->
+
+            <property
+                name="showYearAverages"
+                type="Boolean"
+                label="Show Year Rating Averages"
+                default="false"/>
+
+            <property
+                name="showRatingRow"
+                type="Boolean"
+                label="Show Ratings Row"
+                default="false"/>
+
+            <property
+                name="showAchievementCount"
+                type="Boolean"
+                label="Show Linked Achievement Count"
+                default="false"/>
+
+            <property
+                name="showNewAchievementButton"
+                type="Boolean"
+                label="Show New Achievement Button"
+                default="false"/>
 
         </targetConfig>
     </targetConfigs>
