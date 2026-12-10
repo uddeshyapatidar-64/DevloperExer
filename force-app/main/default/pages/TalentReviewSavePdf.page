@@ -1,0 +1,9 @@
+<apex:page standardController="Talent_Review__c"
+           extensions="TalentReviewProfileController"
+           action="{!saveAndReturn}"
+           lightningStylesheets="true">
+    <apex:pageMessages/>
+    <apex:form>
+        <apex:commandButton value="Back to Talent Review" action="{!cancel}"/>
+    </apex:form>
+</apex:page>
